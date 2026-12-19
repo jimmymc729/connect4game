@@ -1521,6 +1521,11 @@
   .more-games { display: inline-block; margin: 16px auto 0; padding: 7px 14px; border-radius: 999px; border: 1px solid currentColor; font-size: 13px; font-weight: 700; color: #cfe0ff; text-decoration: none; opacity: 0.8; transition: opacity 150ms ease, transform 150ms ease; }
   .more-games:hover, .more-games:focus-visible { opacity: 1; transform: translateY(-1px); }
   .overlay .more-games { align-self: center; }
+  .more-games-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; margin: 16px auto 0; font-size: 13px; font-weight: 700; }
+  .more-games-row > span { opacity: 0.7; margin-right: 2px; }
+  .more-games-row .more-games { margin: 0; }
+  .more-games-row { color: #cfe0ff; }
+  html[data-mode="light"] .more-games-row { color: #34557c; }
   /* Solo vs CPU is the main choice (same layout as the chess site's menu); the other modes stay small underneath */
   #mode-select .mode-btns { width: min(92vw, 460px); gap: 10px; }
   #mode-select .mode-btn.mode-main {
@@ -2232,7 +2237,7 @@
         <h3>Active Link Challenges</h3>
         <div id="active-challenge-list"></div>
       </div>
-      <a class="more-games" href="https://playonlinechess.org" target="_blank" rel="noopener">More games: <strong>Chess</strong> <span aria-hidden="true">→</span></a>
+      <div class="more-games-row"><span>More games</span><a class="more-games" href="https://playonlinecheckers.org" target="_blank" rel="noopener"><strong>Checkers</strong> <span aria-hidden="true">→</span></a><a class="more-games" href="https://playonlinechess.org" target="_blank" rel="noopener"><strong>Chess</strong> <span aria-hidden="true">→</span></a></div>
       <p id="sound-credit">Chip sounds: <a href="https://freesound.org/people/designerschoice/packs/43695/" target="_blank" rel="noopener">Nicholas Judy (designerschoice)</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></p>
     </div>
 
