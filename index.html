@@ -1782,6 +1782,21 @@
   .choice-head h2, #cpu-side-select .choice-head h2 { font-size: clamp(30px, 8vw, 48px); font-weight: 900; letter-spacing: 1.5px; line-height: 1.05; color: #fff; }
   .choice-note { font-size: clamp(13px, 3.4vw, 16px); font-weight: 700; color: #9fbcdc; }
   .choice-row, #cpu-side-actions { display: flex; flex-direction: row; gap: 14px; width: min(92vw, 520px); }
+  /* "Back to menu" on the screens before a game starts */
+  .menu-back-row { width: 100%; flex: none; display: flex; justify-content: center; margin-top: 4px; }
+  .menu-back-btn { min-height: 48px; padding: 10px 24px; border-radius: 12px; border: 2px solid #5a86b4; background: rgba(16, 39, 71, 0.9); color: #e4f0ff; font: inherit; font-size: 16px; font-weight: 800; letter-spacing: 0.3px; cursor: pointer; transition: background 0.12s ease, border-color 0.12s ease; }
+  .menu-back-btn:hover { background: #1d4470; border-color: #9ec3ff; }
+  .menu-back-btn:focus-visible { outline: 3px solid #fff3c0; outline-offset: 3px; }
+  html[data-mode="light"] .menu-back-btn { background: #ffffff; color: #1c3a63; border-color: #a9bcd5; }
+  html[data-mode="light"] .menu-back-btn:hover { background: #edf3fc; border-color: #6f93c0; }
+  @media (max-height: 480px) {
+    #ready-overlay, #cpu-side-select { gap: 10px; padding-top: calc(8px + var(--safe-top)); padding-bottom: calc(8px + var(--safe-bottom)); }
+    .choice-head { gap: 3px; }
+    #ready-overlay .choice-head h2, #cpu-side-select .choice-head h2 { font-size: 26px; }
+    #ready-overlay .chip-choice, #cpu-side-select .chip-choice { padding: 10px 10px 8px; gap: 4px; }
+    #ready-overlay .choice-chip, #cpu-side-select .choice-chip { width: 46px; height: 46px; }
+    .menu-back-btn { min-height: 42px; padding: 6px 20px; font-size: 14px; }
+  }
   .chip-choice, .ready-btn.chip-choice, .cpu-side-btn.chip-choice {
     flex: 1 1 0; width: auto; min-width: 0; min-height: 0;
     display: flex; flex-direction: column; align-items: center; gap: 8px;
@@ -2252,6 +2267,7 @@
         <button class="ready-btn chip-choice p1" id="ready-p1"><span class="choice-chip red" aria-hidden="true"></span><span class="choice-name">PLAYER 1</span><span class="choice-state">Tap when ready</span></button>
         <button class="ready-btn chip-choice p2" id="ready-p2"><span class="choice-chip yel" aria-hidden="true"></span><span class="choice-name">PLAYER 2</span><span class="choice-state">Tap when ready</span></button>
       </div>
+      <div class="menu-back-row"><button type="button" class="menu-back-btn"><span aria-hidden="true">←</span> BACK TO MENU</button></div>
     </div>
 
     <!-- CPU side select overlay -->
@@ -2259,12 +2275,13 @@
       <div class="choice-head">
         <p class="match-end-kicker">SOLO VS CPU</p>
         <h2>PICK YOUR COLOR</h2>
-        <p class="choice-note">Red always goes first.</p>
+        <p class="choice-note">Red goes first, then you take turns starting.</p>
       </div>
       <div id="cpu-side-actions" class="choice-row">
         <button class="cpu-side-btn chip-choice red" id="cpu-side-red"><span class="choice-chip red" aria-hidden="true"></span><span class="choice-name">RED</span><span class="choice-state">You go first</span></button>
         <button class="cpu-side-btn chip-choice yel" id="cpu-side-yel"><span class="choice-chip yel" aria-hidden="true"></span><span class="choice-name">YELLOW</span><span class="choice-state">Computer goes first</span></button>
       </div>
+      <div class="menu-back-row"><button type="button" class="menu-back-btn"><span aria-hidden="true">←</span> BACK TO MENU</button></div>
     </div>
 
     <!-- Async link flow overlay -->
@@ -2760,6 +2777,15 @@ function restoreSession(modeKey) {
 
 let menuReturnState = null;
 
+// A result box that comes up while the menu is open waits until you go back to the game.
+function waitBehindMenu(id, winner) {
+  if (!menuReturnState || document.getElementById('mode-select').classList.contains('hidden')) return false;
+  menuReturnState.overlays = [id];
+  menuReturnState.celebrating = winner === RED || winner === YEL;
+  menuReturnState.winner = winner;
+  return true;
+}
+
 function closeModeMenu() {
   const menu = document.getElementById('mode-select');
   if (menu.classList.contains('hidden') || !menuReturnState) return;
@@ -3069,6 +3095,7 @@ function showRoundEndOverlay(winner) {
   }
   subEl.querySelector('.red').textContent = scores[RED];
   subEl.querySelector('.yel').textContent = scores[YEL];
+  if (waitBehindMenu('round-end', winner)) return;
   document.getElementById('round-end').classList.remove('hidden');
   if (winner === RED || winner === YEL) startCelebrationEffects(winner);
 }
@@ -4593,11 +4620,12 @@ function endRound(winner, winCoords) {
   // Async mode is one persistent round, not first-to-3 local match flow.
   if (asyncMode) return;
   // Check match end (first to 3)
+  const gen = gameGen;   // (if another game is started first, these boxes never open on top of it)
   if (scores[RED] >= 3 || scores[YEL] >= 3) {
-    setTimeout(showMatchEnd, 1500);
+    setTimeout(() => { if (gen === gameGen) showMatchEnd(); }, 1500);
   } else {
     setTimeout(() => {
-      showRoundEndOverlay(winner);
+      if (gen === gameGen) showRoundEndOverlay(winner);
     }, winner ? 1500 : 900);
   }
 }
@@ -4678,6 +4706,7 @@ function showMatchEnd() {
   finalScore.querySelector('.yel').textContent = scores[YEL];
   recordMatchEnd(winner);
   renderResultExtras();
+  if (waitBehindMenu('match-end', winner)) return;
   document.getElementById('match-end').classList.remove('hidden');
   startCelebrationEffects(winner);
 }
@@ -4688,7 +4717,7 @@ function newMatch() {
   updateScore();
   hideMatchEndOverlay();
   hideRoundEndOverlay();
-  startingPlayer = RED;
+  startingPlayer = YEL;   // nextRound() swaps it, so red starts the new match
   moveHistory = [];
   updateShareHash();
   nextRound();
@@ -4698,12 +4727,15 @@ function newMatch() {
 // Ready overlay
 // ============================================================
 function showReadyOverlay() {
+  document.getElementById('panel-left').classList.add('dim');   // nobody's turn until both are ready
+  document.getElementById('panel-right').classList.add('dim');
   readyState[1] = false; readyState[2] = false;
   const p1 = document.getElementById('ready-p1');
   const p2 = document.getElementById('ready-p2');
   p1.classList.remove('done'); p2.classList.remove('done');
   p1.querySelector('.choice-state').textContent = 'Tap when ready';
   p2.querySelector('.choice-state').textContent = 'Tap when ready';
+  document.querySelector('#ready-overlay .choice-note').textContent = `Each player taps their chip. ${startingPlayer === RED ? 'Red' : 'Yellow'} goes first.`;
   document.getElementById('ready-overlay').classList.remove('hidden');
 }
 function hideReadyOverlay() {
@@ -4736,7 +4768,10 @@ document.getElementById('mode-cpu').addEventListener('click', () => {
   document.getElementById('cpu-side-select').classList.remove('hidden');
 });
 document.getElementById('mode-pass').addEventListener('click', () => {
-  sfxClick(); getCtx();
+  getCtx();
+  // between rounds nothing is saved yet: picking the mode you're already in goes back to it, with its score
+  if (menuReturnState && currentModeKey() === 'pass' && (scores[RED] || scores[YEL]) && !menuReturnState.overlays.some(id => id === 'match-end' || id === 'cpu-side-select')) { closeModeMenu(); return; }
+  sfxClick();
   if (restoreSession('pass')) return;
   applyMode('pass', true);
   startGame();
@@ -4820,6 +4855,7 @@ document.getElementById('difficulty-btn').addEventListener('change', (e) => {
 const resetBtn = document.getElementById('reset-btn');
 
 function returnToModeSelect() {
+  const finishedMode = currentModeKey();
   if (moveHistory.length) sfxRelease();
   resetCpuPersona();
   menuReturnState = null;
@@ -4854,9 +4890,7 @@ function returnToModeSelect() {
   setCpuChatVisibility();
   updateModeMenuHighlight(selectedMode);
   setControlVisibility();
-  clearSession('cpu');
-  clearSession('pass');
-  clearSession('link');
+  clearSession(finishedMode);   // (games saved in the other modes stay)
 }
 
 function doReset() {
@@ -4908,8 +4942,11 @@ resetBtn.addEventListener('click', () => {
 document.getElementById('close-menu-btn').addEventListener('click', closeModeMenu);
 document.getElementById('mode-close-btn').addEventListener('click', closeModeMenu);
 document.addEventListener('keydown', (event) => {
-  if (event.key === 'Escape') closeModeMenu();
+  if (event.key !== 'Escape') return;
+  if ((isOverlayVisible('ready-overlay') || isOverlayVisible('cpu-side-select')) && !document.querySelector('.sheet, #fr-veil, .award-pop')) document.getElementById('menu-btn').click();
+  else closeModeMenu();
 });
+for (const b of document.querySelectorAll('.menu-back-btn')) b.addEventListener('click', () => document.getElementById('menu-btn').click());
 document.getElementById('menu-btn').addEventListener('click', () => {
   const modeSelectVisible = !document.getElementById('mode-select').classList.contains('hidden');
   if (modeSelectVisible) {
@@ -6525,7 +6562,7 @@ function friendAdapter() {
     busy: () => busy && !gameOver, linger: 1500, moves: () => moveHistory.map(String), save() { snapshotCurrentSession(); },
     enter() { menuReturnState = null; clearCpuTauntTimers(); gameGen++; busy = false; onePlayer = false; asyncMode = true; for (const id of ['mode-select', 'ready-overlay', 'cpu-side-select']) document.getElementById(id).classList.add('hidden'); hideMatchEndOverlay(); hideRoundEndOverlay(); hideAsyncTurnOverlay(); hideAnnouncement(); setControlVisibility(); },
     leave() { asyncMode = false; asyncSeat = null; asyncGameId = null; scores[RED] = scores[YEL] = 0; updateScore(); resetBoardArray(); clearBoardDOM(); moveHistory = []; gameOver = false; busy = false; hideAnnouncement(); setControlVisibility(); document.getElementById('label-left').textContent = 'PLAYER 1'; document.getElementById('label-right').textContent = 'PLAYER 2'; },
-    menu() { returnToModeSelect(); },
+    menu() { const keep = { ...sessionByMode }; returnToModeSelect(); Object.assign(sessionByMode, keep); persistSessions(); },
     begin(side, id) { asyncSeat = seat(side); asyncGameId = id; done = ''; hideAnnouncement(); hideRoundEndOverlay(); document.getElementById('label-left').textContent = side === RED ? 'YOU' : 'FRIEND'; document.getElementById('label-right').textContent = side === YEL ? 'YOU' : 'FRIEND'; },
     set(list) {
       resetBoardArray(); clearBoardDOM(); moveHistory = []; startingPlayer = currentPlayer = RED; gameOver = false; busy = false;
